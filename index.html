@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Desktop Pro - Stabil Versiya</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #171717;
+            --card-bg: rgba(38, 38, 38, 0.6);
+            --text-main: #f5f5f5;
+            --accent: #3b82f6;
+        }
+
+        .light-theme {
+            --bg-primary: #f4f4f5;
+            --bg-secondary: #ffffff;
+            --card-bg: rgba(255, 255, 255, 0.8);
+            --text-main: #18181b;
+            --accent: #2563eb;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            transition: all 0.4s ease;
+        }
+
+        .glass {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .slide-panel {
+            position: fixed;
+            bottom: -100%;
+            left: 0;
+            right: 0;
+            height: 85vh;
+            transition: bottom 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 40;
+            border-top-left-radius: 3rem;
+            border-top-right-radius: 3rem;
+            box-shadow: 0 -25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .slide-panel.active {
+            bottom: 85px;
+        }
+
+        .dock-container {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 50;
+        }
+
+        .dock {
+            padding: 8px 16px;
+            border-radius: 24px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .dock-item {
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 14px;
+            position: relative;
+        }
+
+        .dock-item:hover {
+            transform: translateY(-10px) scale(1.15);
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .delete-overlay {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #ef4444;
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            z-index: 10;
+        }
+        .editing-mode .delete-overlay { display: flex; }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+        
+        .cat-card { transition: all 0.3s ease; }
+        .cat-card:hover { transform: translateY(-5px); border-color: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <main class="h-full w-full p-6 md:p-12 overflow-y-auto custom-scrollbar pb-32">
+        <div class="max-w-7xl mx-auto">
+            <!-- Üst Panel -->
+            <div class="flex flex-col md:flex-row justify-between items-center mb-12 gap-8">
+                <div class="flex items-center gap-6">
+                    <div class="w-16 h-16 glass rounded-2xl flex items-center justify-center shadow-2xl">
+                        <i data-lucide="layout-grid" class="w-8 h-8 text-blue-500"></i>
+                    </div>
+                    <div>
+                        <h1 id="welcomeText" class="text-4xl font-black tracking-tight text-white">Xoş gəldiniz!</h1>
+                        <p id="statusInfo" class="opacity-50 font-medium text-white/70">Başladılır...</p>
+                    </div>
+                </div>
+                
+                <div id="authArea">
+                    <button id="loginBtn" class="flex items-center gap-3 bg-white text-black px-8 py-4 rounded-2xl font-black hover:bg-blue-50 transition-all transform hover:scale-105 shadow-xl">
+                        <img src="https://www.google.com/favicon.ico" class="w-5 h-5">
+                        Google ilə Giriş
+                    </button>
+                    <div id="userInfo" class="hidden flex items-center gap-4 glass p-2 pr-4 rounded-2xl border-white/10">
+                        <img id="userAvatar" src="" class="w-10 h-10 rounded-xl">
+                        <span id="userName" class="font-bold text-sm text-white"></span>
+                        <button id="logoutBtn" class="p-2 hover:text-red-400 transition" title="Çıxış"><i data-lucide="log-out" class="w-4 h-4 text-white"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="categoriesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                <button id="addCatBtn" class="h-[280px] glass rounded-[32px] border-dashed border-2 border-white/10 flex flex-col items-center justify-center gap-4 hover:bg-white/5 transition group">
+                    <div class="p-5 bg-white/5 rounded-2xl group-hover:scale-110 transition group-hover:bg-blue-600 text-white">
+                        <i data-lucide="plus" class="w-8 h-8"></i>
+                    </div>
+                    <span class="font-bold opacity-40 text-white">Yeni Qrup Yarat</span>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Panellər -->
+    <div id="panel-calendar" class="slide-panel glass overflow-hidden">
+        <div class="p-8 border-b border-white/10 flex justify-between items-center text-white">
+            <h2 class="text-3xl font-black flex items-center gap-4"><i data-lucide="calendar" class="text-blue-500"></i> Google Təqvim</h2>
+            <button onclick="closePanels()" class="p-3 hover:bg-white/10 rounded-full transition"><i data-lucide="chevron-down" class="w-8 h-8"></i></button>
+        </div>
+        <div class="h-full bg-white">
+            <iframe id="calendarFrame" src="https://calendar.google.com/calendar/embed?src=primary&ctz=Asia%2FBaku" style="border: 0" width="100%" height="100%" frameborder="0" scrolling="no"></iframe>
+        </div>
+    </div>
+
+    <div id="panel-tasks" class="slide-panel glass flex flex-col text-white">
+        <div class="p-8 border-b border-white/10 flex justify-between items-center">
+            <h2 class="text-3xl font-black flex items-center gap-4"><i data-lucide="check-square" class="text-green-500"></i> Tapşırıqlar</h2>
+            <button onclick="closePanels()" class="p-3 hover:bg-white/10 rounded-full transition"><i data-lucide="chevron-down" class="w-8 h-8"></i></button>
+        </div>
+        <div class="flex-1 p-12 overflow-y-auto custom-scrollbar">
+            <div class="max-w-3xl mx-auto space-y-6">
+                <div class="flex gap-4">
+                    <input type="text" id="taskInput" placeholder="Yeni tapşırıq..." class="flex-1 bg-white/5 p-5 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 font-bold border border-white/10 text-white">
+                    <button id="addTaskBtn" class="bg-blue-600 px-10 rounded-2xl font-black shadow-lg shadow-blue-600/30 hover:bg-blue-700 transition">Əlavə et</button>
+                </div>
+                <div id="taskList" class="space-y-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="modalOverlay" class="fixed inset-0 bg-black/80 hidden z-[100] flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="glass rounded-[40px] w-full max-w-md p-8 border-white/10 shadow-2xl text-white">
+            <h3 id="modalTitle" class="text-2xl font-bold mb-6">Yeni Əlavə</h3>
+            <div id="catInputArea" class="hidden">
+                <input type="text" id="newCatName" placeholder="Qrup adı (📸 Dizayn)" class="w-full bg-white/5 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 mb-4 border border-white/10 text-white">
+            </div>
+            <div id="linkInputArea" class="hidden space-y-4">
+                <input type="hidden" id="activeCatId">
+                <input type="text" id="newLinkName" placeholder="Saytın adı" class="w-full bg-white/5 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 border border-white/10 text-white">
+                <input type="text" id="newLinkUrl" placeholder="Link (URL)" class="w-full bg-white/5 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 border border-white/10 text-white">
+            </div>
+            <div id="dockInputArea" class="hidden space-y-4">
+                <input type="text" id="dockItemName" placeholder="Ad (məs: YouTube)" class="w-full bg-white/5 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 border border-white/10 text-white">
+                <input type="text" id="dockItemUrl" placeholder="URL (və ya 'tasks' / 'calendar')" class="w-full bg-white/5 p-4 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 border border-white/10 text-white">
+            </div>
+            <div class="flex justify-end gap-4 mt-8">
+                <button id="closeModalBtn" class="opacity-50 font-bold">Ləğv et</button>
+                <button id="saveBtn" class="bg-blue-600 px-8 py-3 rounded-2xl font-bold hover:bg-blue-700 transition">Yadda saxla</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dock -->
+    <div class="dock-container">
+        <div id="mainDock" class="dock glass"></div>
+        <div class="absolute -right-16 bottom-0 flex flex-col gap-2">
+            <button id="editModeBtn" class="p-3 glass rounded-2xl hover:bg-white/10 transition text-white/60" title="Paneli Redaktə Et"><i data-lucide="edit-3" class="w-5 h-5"></i></button>
+            <button id="themeToggleBtn" class="p-3 glass rounded-2xl hover:bg-white/10 transition text-white/60" title="Tema"><i data-lucide="sun" id="themeIcon" class="w-5 h-5"></i></button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Variables
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'smart-desktop-pro';
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+
+        let isEditMode = false;
+        let user = null;
+        let userData = { 
+            categories: [], 
+            tasks: [], 
+            theme: 'dark',
+            dockItems: [
+                { id: '1', name: 'Təqvim', action: 'panel', target: 'calendar', icon: 'calendar' },
+                { id: '2', name: 'Gmail', action: 'link', target: 'https://mail.google.com', icon: 'mail' },
+                { id: '4', name: 'Tapşırıqlar', action: 'panel', target: 'tasks', icon: 'check-circle' }
+            ]
+        };
+
+        // Render Functions
+        window.render = () => {
+            renderDock();
+            renderCategories();
+            renderTasks();
+            applyTheme(userData.theme);
+        };
+
+        function renderDock() {
+            const dock = document.getElementById('mainDock');
+            if (!dock) return;
+            dock.innerHTML = '';
+            (userData.dockItems || []).forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'dock-item glass text-white/80';
+                div.title = item.name;
+                div.innerHTML = `<i data-lucide="${item.icon || 'link'}" class="w-6 h-6"></i>
+                    <div class="delete-overlay" onclick="event.stopPropagation(); window.removeDockItem('${item.id}')"><i data-lucide="x" class="w-2 h-2 text-white"></i></div>`;
+                div.onclick = () => {
+                    if (isEditMode) return;
+                    if (item.action === 'panel') window.togglePanel(item.target);
+                    else window.open(item.target.startsWith('http') ? item.target : 'https://' + item.target, '_blank');
+                };
+                dock.appendChild(div);
+            });
+            if (isEditMode) {
+                const add = document.createElement('div');
+                add.className = 'dock-item glass bg-blue-600/20 text-blue-400';
+                add.innerHTML = `<i data-lucide="plus" class="w-6 h-6"></i>`;
+                add.onclick = () => window.openModal('dock');
+                dock.appendChild(add);
+            }
+            lucide.createIcons();
+        }
+
+        function renderCategories() {
+            const container = document.getElementById('categoriesContainer');
+            if (!container) return;
+            container.querySelectorAll('.cat-card').forEach(c => c.remove());
+            (userData.categories || []).forEach(cat => {
+                const div = document.createElement('div');
+                div.className = 'cat-card glass rounded-[32px] p-6 h-[280px] flex flex-col shadow-lg text-white';
+                div.innerHTML = `<div class="flex justify-between items-center mb-4">
+                        <h2 class="font-bold text-lg truncate">${cat.name}</h2>
+                        <div class="flex gap-1">
+                            <button onclick="window.openModal('link', '${cat.id}')" class="p-2 hover:bg-white/10 rounded-xl transition"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                            <button onclick="window.removeCat('${cat.id}')" class="p-2 hover:bg-red-500/20 text-red-400 rounded-xl transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    </div>
+                    <div class="space-y-3 overflow-y-auto custom-scrollbar pr-2 flex-1">
+                        ${(cat.links || []).map(l => {
+                            let domain = "google.com";
+                            try { domain = new URL(l.url.startsWith('http') ? l.url : 'https://' + l.url).hostname; } catch(e) {}
+                            return `<div class="group flex items-center justify-between p-3 bg-white/5 hover:bg-blue-600 rounded-2xl transition cursor-pointer" onclick="window.open('${l.url.startsWith('http') ? l.url : 'https://' + l.url}','_blank')">
+                                <div class="flex items-center gap-3 truncate">
+                                    <img src="https://www.google.com/s2/favicons?sz=64&domain=${domain}" class="w-6 h-6 rounded bg-white p-0.5" onerror="this.src='https://www.google.com/favicon.ico'">
+                                    <span class="text-sm font-bold truncate">${l.name}</span>
+                                </div>
+                                <button onclick="event.stopPropagation(); window.removeLink('${cat.id}','${l.id}')" class="opacity-0 group-hover:opacity-100 p-1 hover:text-red-200"><i data-lucide="x" class="w-3 h-3"></i></button>
+                            </div>`;
+                        }).join('')}
+                    </div>`;
+                container.insertBefore(div, document.getElementById('addCatBtn'));
+            });
+            lucide.createIcons();
+        }
+
+        function renderTasks() {
+            const list = document.getElementById('taskList');
+            if (!list) return;
+            list.innerHTML = (userData.tasks || []).map(t => `<div class="flex items-center justify-between p-6 glass rounded-[24px] border-white/5 ${t.done ? 'opacity-40' : ''}">
+                    <div class="flex items-center gap-4 cursor-pointer" onclick="window.toggleTask('${t.id}')">
+                        <div class="w-8 h-8 rounded-xl border-2 border-blue-500 flex items-center justify-center">${t.done ? '<i data-lucide="check" class="w-5 h-5 text-blue-500"></i>' : ''}</div>
+                        <span class="text-lg font-bold ${t.done ? 'line-through' : ''}">${t.text}</span>
+                    </div>
+                    <i data-lucide="trash-2" class="w-5 h-5 text-red-400 cursor-pointer" onclick="window.removeTask('${t.id}')"></i>
+                </div>`).join('');
+            lucide.createIcons();
+        }
+
+        function applyTheme(theme) {
+            document.body.className = theme === 'light' ? 'light-theme' : '';
+            const icon = document.getElementById('themeIcon');
+            if (icon) icon.setAttribute('data-lucide', theme === 'light' ? 'moon' : 'sun');
+            lucide.createIcons();
+        }
+
+        // Auth and Sync
+        const setupSync = (currentUser) => {
+            if (!currentUser) return;
+            // RULE 1: Strict path structure
+            const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'data', 'settings');
+            
+            onSnapshot(docRef, (snap) => {
+                if (snap.exists()) {
+                    userData = { ...userData, ...snap.data() };
+                    window.render();
+                } else {
+                    // Initial save if no data exists
+                    setDoc(docRef, userData);
+                }
+            }, (err) => {
+                console.error("Sync error:", err);
+                document.getElementById('statusInfo').innerText = "Məlumat xətası (İcazə yoxdur).";
+            });
+        };
+
+        const initAuth = async () => {
+            try {
+                // RULE 3: Auth FIRST
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (e) {
+                console.error("Auth failed:", e);
+                document.getElementById('statusInfo').innerText = "Giriş xətası.";
+            }
+        };
+
+        onAuthStateChanged(auth, (u) => {
+            user = u;
+            if (user) {
+                const name = user.isAnonymous ? "Qonaq" : (user.displayName || "İstifadəçi");
+                const firstWord = name.includes(' ') ? name.split(' ')[0] : name;
+                
+                document.getElementById('loginBtn').classList.toggle('hidden', !user.isAnonymous);
+                document.getElementById('userInfo').classList.toggle('hidden', user.isAnonymous && !user.photoURL);
+                
+                if (user.photoURL) document.getElementById('userAvatar').src = user.photoURL;
+                document.getElementById('userName').innerText = name;
+                document.getElementById('welcomeText').innerText = `Salam, ${firstWord}!`;
+                document.getElementById('statusInfo').innerText = user.isAnonymous ? "Yerli (Anonim) rejim." : "Bulud yaddaşı aktivdir.";
+                
+                setupSync(user);
+                window.render();
+            }
+        });
+
+        async function save() {
+            if (user) {
+                const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'data', 'settings');
+                await setDoc(docRef, userData).catch(e => console.error("Save failed", e));
+            }
+            window.render();
+        }
+
+        // Global Actions
+        window.openModal = (type, id = null) => {
+            document.getElementById('modalOverlay').classList.remove('hidden');
+            document.getElementById('catInputArea').classList.toggle('hidden', type !== 'cat');
+            document.getElementById('linkInputArea').classList.toggle('hidden', type !== 'link');
+            document.getElementById('dockInputArea').classList.toggle('hidden', type !== 'dock');
+            if (id) document.getElementById('activeCatId').value = id;
+            window.modalMode = type;
+        };
+
+        window.togglePanel = (id) => {
+            const p = document.getElementById(`panel-${id}`);
+            if (!p) return;
+            const wasActive = p.classList.contains('active');
+            document.querySelectorAll('.slide-panel').forEach(el => el.classList.remove('active'));
+            if (!wasActive) p.classList.add('active');
+        };
+
+        window.closePanels = () => document.querySelectorAll('.slide-panel').forEach(el => el.classList.remove('active'));
+        window.removeCat = (id) => { if(confirm('Bu qrup silinsin?')) { userData.categories = userData.categories.filter(c => c.id !== id); save(); } };
+        window.removeLink = (cId, lId) => { const c = userData.categories.find(x => x.id === cId); if(c) { c.links = c.links.filter(y => y.id !== lId); save(); } };
+        window.removeDockItem = (id) => { userData.dockItems = userData.dockItems.filter(i => i.id !== id); save(); };
+        window.toggleTask = (id) => { const t = userData.tasks.find(x => x.id === id); if(t) { t.done = !t.done; save(); } };
+        window.removeTask = (id) => { userData.tasks = userData.tasks.filter(t => t.id !== id); save(); };
+
+        // Events
+        document.getElementById('loginBtn').onclick = () => {
+            signInWithPopup(auth, provider).catch(e => {
+                if (e.code === 'auth/unauthorized-domain') {
+                    alert("Google Giriş bu domendə icazəli deyil. Zəhmət olmasa anonim rejimdə davam edin.");
+                } else {
+                    console.error(e);
+                }
+            });
+        };
+        
+        document.getElementById('logoutBtn').onclick = () => signOut(auth).then(() => signInAnonymously(auth));
+        document.getElementById('editModeBtn').onclick = () => { isEditMode = !isEditMode; document.getElementById('mainDock').classList.toggle('editing-mode'); renderDock(); };
+        document.getElementById('themeToggleBtn').onclick = () => { userData.theme = userData.theme === 'light' ? 'dark' : 'light'; save(); };
+        document.getElementById('closeModalBtn').onclick = () => document.getElementById('modalOverlay').classList.add('hidden');
+        document.getElementById('addCatBtn').onclick = () => window.openModal('cat');
+        
+        document.getElementById('saveBtn').onclick = () => {
+            if (window.modalMode === 'cat') {
+                const n = document.getElementById('newCatName').value.trim();
+                if(n) userData.categories.push({ id: Date.now().toString(), name: n, links: [] });
+            } else if (window.modalMode === 'link') {
+                const n = document.getElementById('newLinkName').value.trim();
+                const u = document.getElementById('newLinkUrl').value.trim();
+                const c = userData.categories.find(x => x.id === document.getElementById('activeCatId').value);
+                if(c && n && u) c.links.push({ id: Date.now().toString(), name: n, url: u });
+            } else if (window.modalMode === 'dock') {
+                const n = document.getElementById('dockItemName').value.trim();
+                const u = document.getElementById('dockItemUrl').value.trim();
+                if(n && u) userData.dockItems.push({ id: Date.now().toString(), name: n, action: (u === 'tasks' || u === 'calendar' ? 'panel' : 'link'), target: u, icon: (u === 'tasks' ? 'check-circle' : u === 'calendar' ? 'calendar' : 'link') });
+            }
+            save();
+            document.getElementById('modalOverlay').classList.add('hidden');
+            ['newCatName', 'newLinkName', 'newLinkUrl', 'dockItemName', 'dockItemUrl'].forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.value = '';
+            });
+        };
+
+        document.getElementById('addTaskBtn').onclick = () => {
+            const t = document.getElementById('taskInput').value.trim();
+            if(t) { 
+                if(!userData.tasks) userData.tasks = [];
+                userData.tasks.unshift({ id: Date.now().toString(), text: t, done: false }); 
+                save(); 
+                document.getElementById('taskInput').value = ''; 
+            }
+        };
+
+        // Start App
+        initAuth();
+        window.render();
+    </script>
+</body>
+</html>
